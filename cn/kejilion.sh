@@ -1,5 +1,5 @@
 #!/bin/bash
-sh_v="4.5.21"
+sh_v="4.5.23"
 
 
 gl_hui='\e[37m'
@@ -13101,6 +13101,9 @@ net.ipv4.tcp_slow_start_after_idle = 0"
 
 	# ── 写入配置文件（持久化） ──
 	echo -e "${gl_lv}写入优化配置...${gl_bai}"
+	if grep -Eq '^net[.]core[.][rw]mem_default[[:space:]]*=' "$CONF" 2>/dev/null; then
+		echo -e "${gl_huang}检测到旧版套接字缓冲区设置，请在优化完成后重启系统以恢复系统默认值。${gl_bai}"
+	fi
 	cat > "$CONF" << SYSCTL
 # kejilion 内核调优配置
 # 模式: $mode_name | 场景: $scene
@@ -13113,8 +13116,6 @@ net.ipv4.tcp_congestion_control = $CC
 # ── TCP 缓冲区 ──
 net.core.rmem_max = $RMEM_MAX
 net.core.wmem_max = $WMEM_MAX
-net.core.rmem_default = $(echo "$TCP_RMEM" | awk '{print $2}')
-net.core.wmem_default = $(echo "$TCP_WMEM" | awk '{print $2}')
 net.ipv4.tcp_rmem = $TCP_RMEM
 net.ipv4.tcp_wmem = $TCP_WMEM
 
@@ -14534,6 +14535,13 @@ linux_info() {
 	local hostname=$(uname -n)
 
 	local kernel_version=$(uname -r)
+	local virt_type
+	virt_type=$(systemd-detect-virt 2>/dev/null) || true
+	if [ "$virt_type" = "none" ]; then
+		virt_type="物理机"
+	elif [ -z "$virt_type" ]; then
+		virt_type=$(LC_ALL=C lscpu 2>/dev/null | awk -F': +' '/^Hypervisor vendor:/ {print $2; exit}')
+	fi
 
 	local congestion_algorithm=$(sysctl -n net.ipv4.tcp_congestion_control)
 	local queue_algorithm=$(sysctl -n net.core.default_qdisc)
@@ -14560,6 +14568,7 @@ linux_info() {
 	echo -e "${gl_kjlan}主机名:         ${gl_bai}$hostname"
 	echo -e "${gl_kjlan}系统版本:       ${gl_bai}$os_info"
 	echo -e "${gl_kjlan}Linux版本:      ${gl_bai}$kernel_version"
+	echo -e "${gl_kjlan}主机虚拟化类型: ${gl_bai}${virt_type:-未知}"
 	echo -e "${gl_kjlan}-------------"
 	echo -e "${gl_kjlan}CPU架构:        ${gl_bai}$cpu_arch"
 	echo -e "${gl_kjlan}CPU型号:        ${gl_bai}$cpu_info"
