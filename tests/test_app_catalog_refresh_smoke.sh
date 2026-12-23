@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-script_path=${1:-"$(cd "$(dirname "$0")/.." && pwd)/kejilion.sh"}
+script_path=${1:-"$(cd "$(dirname "$0")/.." && pwd)/lib/app_market.sh"}
 helper_body=$(
 	awk '
 		/^refresh_apps_catalog\(\) \{/ { capture=1 }
@@ -75,5 +75,15 @@ if refresh_apps_catalog >"$test_root/non-git.out" 2>&1; then
 	exit 1
 fi
 grep -F '已存在但不是应用市场 Git 仓库' "$test_root/non-git.out" >/dev/null
+
+mkdir -p "$HOME/other/.git"
+ln -s "$HOME/other/.git" "$HOME/apps/.git"
+: > "$git_log"
+if refresh_apps_catalog 2>/dev/null; then exit 1; fi
+rm "$HOME/apps/.git"
+rmdir "$HOME/apps"
+ln -s "$HOME/other" "$HOME/apps"
+if refresh_apps_catalog 2>/dev/null; then exit 1; fi
+test ! -s "$git_log"
 
 echo "app_catalog_refresh_smoke=pass"
